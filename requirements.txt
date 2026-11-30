@@ -9,6 +9,9 @@ requests>=2.32.0
 beautifulsoup4>=4.12.0
 PyMuPDF==2.1
 
+# LLM: answer generation and the eval judge (eval/judge.py).
+anthropic>=0.40.0
+
 # App, config and tests.
 python-dotenv>=1.0.0
 streamlit>=1.40.0
