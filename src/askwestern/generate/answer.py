@@ -6,6 +6,7 @@ model are recorded in DECISIONS.md (Anthropic Claude API, claude-sonnet-5-5).
 
 import json
 import os
+import re
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -119,6 +120,17 @@ def _match_terms(contact):
     return terms
 
 
+def _mentions(question, term):
+    """Is `term` present as a whole word or phrase, not inside another word?
+
+    A plain `term in question` matched "law" inside "flaw" and "mit" inside
+    "submit", routing ordinary questions to Law and to Media Studies. The
+    lookarounds require a non-word character or a string edge on both sides,
+    which also works for multi-word terms and office names with punctuation.
+    """
+    return re.search(rf"(?<!\w){re.escape(term)}(?!\w)", question) is not None
+
+
 def _referral_for(question):
     """Best office for this question, else Student Central."""
     contacts = _contacts()
@@ -132,7 +144,9 @@ def _referral_for(question):
     best, best_score = None, 0
     for contact in contacts:
         score = sum(
-            len(term) for term in _match_terms(contact) if term in asked
+            len(term)
+            for term in _match_terms(contact)
+            if _mentions(asked, term)
         )
         if score > best_score:
             best, best_score = contact, score

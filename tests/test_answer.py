@@ -207,3 +207,39 @@ def test_failure_after_search_still_reports_retrieved_ids(stub):
     assert result["refused"] is True
     assert result["citations"] == []
     assert result["retrieved_ids"] == [c["chunk_id"] for c in hits]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How do I submit my transcript request?",   # "mit" inside "submit"
+        "What is the limit on course overloads?",   # "mit" inside "limit"
+        "Do I need a parking permit for campus?",   # "mit" inside "permit"
+        "There is a flaw in my transcript",         # "law" inside "flaw"
+        "How do I get a clawback on my fees?",      # "law" inside "clawback"
+    ],
+)
+def test_referral_ignores_terms_inside_other_words(question):
+    """Short faculty terms must not match as substrings.
+
+    Raised in review on PR #18: `term in asked` sent "submit" to Media Studies
+    and "flaw" to Law, because "mit" and "law" are faculty terms.
+    """
+    assert (
+        answer_mod._referral_for(question)["contact_id"]
+        == "registrar-student-central"
+    )
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        ("I have a question about Law student services", "law-student-services"),
+        ("Who advises MIT students in FIMS?", "fims-academic-advising"),
+        ("What are the hours for Social Science advising?",
+         "social-science-academic-advising"),
+    ],
+)
+def test_referral_still_matches_real_terms(question, expected):
+    """The whole-word fix must not stop genuine matches working."""
+    assert answer_mod._referral_for(question)["contact_id"] == expected
