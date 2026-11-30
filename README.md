@@ -1,7 +1,7 @@
 # AskWestern
 
-A chatbot for Western students. You ask it something — a deadline, fees, program
-requirements, residence, anything on Western's public sites — and it answers
+A chatbot for Western students. You ask it something about a deadline, fees, program
+requirements, residence, or anything on Western's public sites, and it answers
 using only official Western pages, with a link to where it found the answer. If
 the answer isn't in our pages, it says so and points you to the right office
 instead of guessing.
