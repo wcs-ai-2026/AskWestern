@@ -1,3 +1,5 @@
+import csv
+import time
 """Build the ChromaDB index that search() reads.
 
 This is the only indexer. It reads the scraped pages in data/raw/ together with
@@ -17,10 +19,15 @@ import json
 import re
 from pathlib import Path
 
+import requests
 import chromadb
 from bs4 import BeautifulSoup
 from sentence_transformers import SentenceTransformer
 
+from src.askwestern.ingest.clean import clean_html, deduplicate_chunks 
+
+
+# Paths
 BASE_DIR = Path(__file__).resolve().parent
 RAW_DIR = BASE_DIR / "data" / "raw"
 DB_PATH = BASE_DIR / "chroma_db"
@@ -42,21 +49,52 @@ def extract_text(path):
     html = path.read_text(encoding="utf-8", errors="replace")
     soup = BeautifulSoup(html, "html.parser")
 
-    html_title = (
-        soup.title.get_text(" ", strip=True) if soup.title else path.stem
-    )
+        try:
+            response = session.get(
+                origin + "/robots.txt",
+                timeout=15
+            )
+            response.raise_for_status()
+            robots.parse(response.text.splitlines())
+            robots_cache[origin] = robots
+        except requests.RequestException:
+            print(f"Could not verify robots.txt for {origin}")
+            return False
 
-    for element in soup([
-        "script", "style", "nav", "footer", "header", "noscript"
-    ]):
-        element.decompose()
+    return robots_cache[origin].can_fetch(USER_AGENT, url)
 
-    content = soup.find("main") or soup.body or soup
 
-    text = content.get_text(" ", strip=True)
-    text = re.sub(r"\s+", " ", text).strip()
+def fetch_text(url):
+    """Download and extract webpage text."""
+    response = session.get(url, timeout=20)
+    response.raise_for_status()
 
-    return html_title, text
+    content_type = response.headers.get("Content-Type", "")
+
+    if "text/html" not in content_type.lower():
+        raise ValueError(f"Unsupported content type: {content_type}")
+
+    #cleans the html and return readable text
+    return clean_html(response.text) 
+
+    """
+        for element in soup([
+            "script", "style", "nav", "footer",
+            "header", "noscript"
+        ]):
+            element.decompose()
+
+        main = soup.find("main")
+        content = main if main else soup.body
+
+        if content is None:
+            return ""
+
+        text = content.get_text(separator=" ", strip=True)
+
+        # Remove extra whitespace
+        return re.sub(r"\s+", " ", text).strip()
+    """
 
 
 def chunk_text(text, size, overlap):
@@ -122,6 +160,10 @@ def load_pages():
             "text": text,
         })
 
+        chunks = deduplicate_chunks(chunks)
+
+        if not chunks:
+            raise ValueError("No chunks created")
     return pages, skipped
 
 
